@@ -1,0 +1,35 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+*.pyo
+
+# SQLite DB 파일
+*.db
+*.sqlite3
+instance/
+
+# 환경 설정
+.env
+*.env
+*.ini
+
+# Virtualenv
+venv/
+env/
+.venv/
+ENV/
+
+# VSCode 설정
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Log files
+*.log
+
+# Compiled shared objects
+*.so
+*.pyc
+*.pyd
