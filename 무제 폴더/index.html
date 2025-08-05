@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>TODO List</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 30px;
+    }
+
+    h1 {
+      color: #1976d2;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    li {
+      margin-bottom: 10px;
+      padding: 5px 10px;
+      background: #f0f0f0;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    input[type="text"] {
+      padding: 5px;
+      width: 250px;
+    }
+
+    button {
+      padding: 5px 10px;
+      margin-left: 5px;
+    }
+
+    .button-row {
+      margin-top: 15px;
+    }
+
+    #modal {
+      display: none;
+      position: fixed;
+      z-index: 10;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.5);
+      justify-content: center;
+      align-items: center;
+    }
+
+    #modalContent {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      width: 400px;
+    }
+
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      resize: none;
+    }
+  </style>
+</head>
+<body>
+  <h1>📝 My TODO List</h1>
+
+  <input type="text" id="todoInput" placeholder="할 일을 입력하세요" />
+  <button onclick="addTodo()">추가</button>
+
+  <div class="button-row">
+    <button onclick="toggleCompletedView()">전체 보기 / 완료 보기 전환</button>
+  </div>
+
+  <ul id="todoList"></ul>
+
+  <!-- 모달 -->
+  <div id="modal" onclick="backgroundClick(event)">
+    <div id="modalContent">
+      <h3 id="modalTitle">상세 내용 입력</h3>
+      <textarea id="modalTextarea" rows="4" placeholder="내용을 입력하세요..."></textarea><br /><br />
+      <button onclick="saveContent()">저장</button>
+      <button onclick="closeModal()">닫기</button>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "http://127.0.0.1:5000/todos/";
+    let showCompletedOnly = false;
+    let selectedTodoId = null;
+
+    function toggleCompletedView() {
+      showCompletedOnly = !showCompletedOnly;
+      fetchTodos();
+    }
+
+    function openModal(todo) {
+      selectedTodoId = todo.id;
+      document.getElementById("modalTitle").textContent = todo.title;
+      document.getElementById("modalTextarea").value = todo.content || "";
+      document.getElementById("modal").style.display = "flex";
+    }
+
+    function closeModal() {
+      selectedTodoId = null;
+      document.getElementById("modal").style.display = "none";
+    }
+
+    function backgroundClick(e) {
+      if (e.target.id === "modal") closeModal();
+    }
+
+    async function saveContent() {
+      const content = document.getElementById("modalTextarea").value;
+      if (!selectedTodoId) return;
+
+      await fetch(API_URL + selectedTodoId + "/content", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content })
+      });
+
+      closeModal();
+      fetchTodos();
+    }
+
+    async function fetchTodos() {
+      const res = await fetch(API_URL);
+      const data = await res.json();
+      const list = document.getElementById("todoList");
+      list.innerHTML = "";
+
+      const filtered = data.filter(todo => showCompletedOnly ? todo.is_completed : !todo.is_completed);
+
+      filtered.forEach((todo, index) => {
+        const li = document.createElement("li");
+
+        const text = document.createElement("span");
+        text.textContent = `${index + 1}. ${todo.title}`;
+        text.onclick = () => openModal(todo);
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.textContent = "삭제";
+        deleteBtn.onclick = (e) => {
+          e.stopPropagation();
+          deleteTodo(todo.id);
+        };
+
+        li.appendChild(text);
+
+        if (!showCompletedOnly) {
+          const completeBtn = document.createElement("button");
+          completeBtn.textContent = "완료";
+          completeBtn.onclick = (e) => {
+            e.stopPropagation();
+            completeTodo(todo.id);
+          };
+          li.appendChild(completeBtn);
+        }
+
+        li.appendChild(deleteBtn);
+        list.appendChild(li);
+      });
+    }
+
+    async function addTodo() {
+      const input = document.getElementById("todoInput");
+      const title = input.value.trim();
+      if (!title) return;
+
+      await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title }) // content 없이 생성
+      });
+
+      input.value = "";
+      fetchTodos();
+    }
+
+    async function deleteTodo(id) {
+      const confirmDelete = confirm(`정말 삭제하시겠습니까? (ID: ${id})`);
+      if (!confirmDelete) return;
+
+      await fetch(API_URL + id, {
+        method: "DELETE"
+      });
+
+      fetchTodos();
+    }
+
+    async function completeTodo(id) {
+      await fetch(API_URL + id + "/complete", {
+        method: "PATCH"
+      });
+      fetchTodos();
+    }
+
+    fetchTodos();
+  </script>
+</body>
+</html>
